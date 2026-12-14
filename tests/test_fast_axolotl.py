@@ -1,5 +1,9 @@
 """Tests for fast-axolotl."""
 
+import json
+import subprocess
+import sys
+
 import pytest
 
 
@@ -259,6 +263,56 @@ class TestShim:
 
         for name in expected:
             assert hasattr(fast_axolotl, name), f"Missing export: {name}"
+
+
+@pytest.mark.skipif(
+    not pytest.importorskip("fast_axolotl").is_available(),
+    reason="Rust extension not available",
+)
+class TestJsonReader:
+    @pytest.mark.parametrize("format_name", ["json", "jsonl"])
+    def test_missing_fields_keep_their_row(self, tmp_path, format_name):
+        from fast_axolotl import streaming_dataset_reader
+
+        rows = [
+            {"id": 1},
+            {"id": 2, "input": "second"},
+            {},
+            {"id": 4, "input": "fourth"},
+            {"id": 5},
+        ]
+        path = tmp_path / f"data.{format_name}"
+        data = (
+            json.dumps(rows)
+            if format_name == "json"
+            else "\n".join(map(json.dumps, rows))
+        )
+        path.write_text(data, encoding="utf-8")
+
+        assert list(streaming_dataset_reader(str(path), "auto", batch_size=4)) == [
+            {"id": [1, 2, None, 4], "input": [None, "second", None, "fourth"]},
+            {"id": [5]},
+        ]
+
+    def test_jsonl_warning_uses_physical_line_number(self, tmp_path):
+        path = tmp_path / "data.jsonl"
+        path.write_text('{"id": 1}\n\ninvalid\n{"input": 2}\n', encoding="utf-8")
+
+        # Capture the Rust extension's stderr on all platforms.
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import json, sys; from fast_axolotl import streaming_dataset_reader; "
+                "print(json.dumps(list(streaming_dataset_reader(sys.argv[1], 'jsonl'))))",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert "First error: Line 3:" in result.stderr
+        assert json.loads(result.stdout) == [{"id": [1, None], "input": [None, 2]}]
 
 
 @pytest.mark.skipif(

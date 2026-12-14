@@ -90,6 +90,9 @@ for batch in streaming_dataset_reader(
 
 Supports: Parquet, Arrow, JSON, JSONL, CSV, Text (with ZSTD/Gzip compression)
 
+For JSON and JSONL records, each batch includes the fields seen in that batch.
+A missing field gets `None` at that row's position, so values stay aligned across columns.
+
 ### 2. Token Packing
 
 Replace inefficient `torch.cat()` loops:

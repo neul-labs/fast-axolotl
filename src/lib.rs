@@ -708,17 +708,47 @@ async fn read_json_streaming(
     }
 }
 
+#[derive(Default)]
+struct JsonBatch {
+    columns: HashMap<String, Vec<PyObject>>,
+    rows: usize,
+}
+
+impl JsonBatch {
+    fn push(&mut self, value: serde_json::Value) {
+        if let serde_json::Value::Object(obj) = value {
+            Python::with_gil(|py| {
+                for (key, value) in obj {
+                    let column = self.columns.entry(key).or_default();
+                    // Fill gaps only when the field reappears or the batch ends.
+                    column.resize_with(self.rows, || py.None());
+                    column.push(json_value_to_py_object(value).unwrap_or_else(|_| py.None()));
+                }
+            });
+        }
+        self.rows += 1;
+    }
+
+    fn finish(mut self) -> HashMap<String, Vec<PyObject>> {
+        Python::with_gil(|py| {
+            for column in self.columns.values_mut() {
+                column.resize_with(self.rows, || py.None());
+            }
+        });
+        self.columns
+    }
+}
+
 async fn read_jsonl_from_reader<R: BufRead>(
     reader: R,
     batch_size: usize,
 ) -> Result<Vec<HashMap<String, Vec<PyObject>>>, FastAxolotlError> {
     let mut batches = Vec::new();
-    let mut current_batch = HashMap::new();
-    let mut record_count = 0;
+    let mut batch = JsonBatch::default();
     let mut skipped_count = 0;
     let mut first_error: Option<String> = None;
 
-    for line in reader.lines() {
+    for (line_index, line) in reader.lines().enumerate() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
@@ -728,41 +758,24 @@ async fn read_jsonl_from_reader<R: BufRead>(
             Ok(v) => v,
             Err(e) => {
                 skipped_count += 1;
-                if first_error.is_none() && skipped_count <= 3 {
-                    first_error = Some(format!("Line {}: {}", line.len().min(100), e));
+                if first_error.is_none() {
+                    first_error = Some(format!("Line {}: {}", line_index + 1, e));
                 }
                 continue;
             }
         };
-        record_count += 1;
-
-        if let serde_json::Value::Object(obj) = value {
-            for (key, value) in obj {
-                if !current_batch.contains_key(&key) {
-                    current_batch.insert(key.clone(), Vec::new());
-                }
-
-                if let Ok(py_object) = json_value_to_py_object(value) {
-                    if let Some(column) = current_batch.get_mut(&key) {
-                        column.push(py_object);
-                    }
-                }
-            }
+        batch.push(value);
+        if batch.rows >= batch_size {
+            batches.push(std::mem::take(&mut batch).finish());
         }
 
-        if record_count >= batch_size {
-            batches.push(current_batch);
-            current_batch = HashMap::new();
-            record_count = 0;
-        }
-
-        if record_count % 1000 == 0 {
+        if batch.rows % 1000 == 0 {
             tokio::task::yield_now().await;
         }
     }
 
-    if record_count > 0 {
-        batches.push(current_batch);
+    if batch.rows > 0 {
+        batches.push(batch.finish());
     }
 
     if skipped_count > 0 {
@@ -787,46 +800,23 @@ async fn read_json_from_reader<R: Read>(
     let value: serde_json::Value = serde_json::from_str(&content)?;
 
     let mut batches = Vec::new();
-    let mut current_batch: HashMap<String, Vec<PyObject>> = HashMap::new();
-    let mut record_count = 0;
+    let mut batch = JsonBatch::default();
 
-    // Handle JSON array of objects
     if let serde_json::Value::Array(arr) = value {
         for item in arr {
-            if let serde_json::Value::Object(obj) = item {
-                record_count += 1;
-
-                for (key, val) in obj {
-                    if !current_batch.contains_key(&key) {
-                        current_batch.insert(key.clone(), Vec::new());
-                    }
-
-                    if let Ok(py_object) = json_value_to_py_object(val) {
-                        if let Some(column) = current_batch.get_mut(&key) {
-                            column.push(py_object);
-                        }
-                    }
-                }
-
-                if record_count >= batch_size {
-                    batches.push(current_batch);
-                    current_batch = HashMap::new();
-                    record_count = 0;
+            if item.is_object() {
+                batch.push(item);
+                if batch.rows >= batch_size {
+                    batches.push(std::mem::take(&mut batch).finish());
                 }
             }
         }
-    } else if let serde_json::Value::Object(obj) = value {
-        // Single object - return as single-row batch
-        for (key, val) in obj {
-            if let Ok(py_object) = json_value_to_py_object(val) {
-                current_batch.insert(key, vec![py_object]);
-            }
-        }
-        record_count = 1;
+    } else if value.is_object() {
+        batch.push(value);
     }
 
-    if record_count > 0 {
-        batches.push(current_batch);
+    if batch.rows > 0 {
+        batches.push(batch.finish());
     }
 
     Ok(batches)
