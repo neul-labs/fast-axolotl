@@ -1253,7 +1253,7 @@ fn arrow_array_to_py_objects(
 ///
 /// # Errors
 ///
-/// - `ValueError` if `max_length` is 0 or sequences contain negative lengths
+/// - `ValueError` if `max_length` is 0
 ///
 /// # Example
 ///
@@ -1273,81 +1273,20 @@ fn pack_sequences(
     eos_token_id: i64,
     label_pad_id: i64,
 ) -> PyResult<PyObject> {
-    let mut packed_input_ids: Vec<Vec<i64>> = Vec::new();
-    let mut packed_labels: Vec<Vec<i64>> = Vec::new();
-    let mut packed_attention_mask: Vec<Vec<i64>> = Vec::new();
+    let rows = sequences.into_iter().map(|mut ids| {
+        ids.push(eos_token_id);
+        let mut labels = ids.clone();
+        let mut mask = vec![1; ids.len()];
 
-    let mut buffer_input_ids: Vec<i64> = Vec::with_capacity(max_length);
-    let mut buffer_labels: Vec<i64> = Vec::with_capacity(max_length);
-    let mut buffer_attention_mask: Vec<i64> = Vec::with_capacity(max_length);
-
-    for seq in sequences {
-        // Build input_with_special and labels_with_special without cloning seq
-        let mut input_with_special = Vec::with_capacity(seq.len() + 2);
-        input_with_special.extend_from_slice(&seq);
-        input_with_special.push(eos_token_id);
-        input_with_special.push(pad_token_id);
-
-        let mut labels_with_special = Vec::with_capacity(seq.len() + 2);
-        labels_with_special.extend_from_slice(&seq);
-        labels_with_special.push(eos_token_id);
-        labels_with_special.push(label_pad_id);
-
-        // Attention mask: 1s for all positions except last (padding)
-        let seq_len = input_with_special.len();
-        let mut attention = vec![1i64; seq_len];
-        attention[seq_len - 1] = 0;
-
-        if buffer_input_ids.len() == max_length {
-            packed_input_ids.push(buffer_input_ids.clone());
-            packed_labels.push(buffer_labels.clone());
-            packed_attention_mask.push(buffer_attention_mask.clone());
-            buffer_input_ids.clear();
-            buffer_labels.clear();
-            buffer_attention_mask.clear();
+        // Keep the separator unless EOS already ends a packed row.
+        if !ids.len().is_multiple_of(max_length) {
+            ids.push(pad_token_id);
+            labels.push(label_pad_id);
+            mask.push(0);
         }
-
-        if buffer_input_ids.len() + seq_len <= max_length {
-            buffer_input_ids.extend(&input_with_special);
-            buffer_labels.extend(&labels_with_special);
-            buffer_attention_mask.extend(&attention);
-        } else {
-            let remaining = max_length - buffer_input_ids.len();
-            buffer_input_ids.extend(vec![pad_token_id; remaining]);
-            buffer_labels.extend(vec![label_pad_id; remaining]);
-            buffer_attention_mask.extend(vec![0i64; remaining]);
-
-            packed_input_ids.push(buffer_input_ids.clone());
-            packed_labels.push(buffer_labels.clone());
-            packed_attention_mask.push(buffer_attention_mask.clone());
-
-            buffer_input_ids.clear();
-            buffer_labels.clear();
-            buffer_attention_mask.clear();
-
-            buffer_input_ids.extend(&input_with_special);
-            buffer_labels.extend(&labels_with_special);
-            buffer_attention_mask.extend(&attention);
-        }
-    }
-
-    if !buffer_input_ids.is_empty() {
-        let remaining = max_length - buffer_input_ids.len();
-        buffer_input_ids.extend(vec![pad_token_id; remaining]);
-        buffer_labels.extend(vec![label_pad_id; remaining]);
-        buffer_attention_mask.extend(vec![0i64; remaining]);
-
-        packed_input_ids.push(buffer_input_ids);
-        packed_labels.push(buffer_labels);
-        packed_attention_mask.push(buffer_attention_mask);
-    }
-
-    let result = PyDict::new(py);
-    result.set_item("input_ids", packed_input_ids)?;
-    result.set_item("labels", packed_labels)?;
-    result.set_item("attention_mask", packed_attention_mask)?;
-
-    Ok(result.into())
+        (ids, labels, mask)
+    });
+    pack_rows(py, rows, max_length, pad_token_id, label_pad_id)
 }
 
 /// Concatenate and pack pre-tokenized sequences with their labels.
@@ -1395,57 +1334,65 @@ fn concatenate_and_pack(
     pad_token_id: i64,
     label_pad_id: i64,
 ) -> PyResult<PyObject> {
-    let mut packed_input_ids: Vec<Vec<i64>> = Vec::new();
-    let mut packed_labels: Vec<Vec<i64>> = Vec::new();
-    let mut packed_attention_mask: Vec<Vec<i64>> = Vec::new();
+    if input_ids.len() != labels.len() || input_ids.len() != attention_masks.len() {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "input_ids, labels and attention_masks must have the same number of rows",
+        ));
+    }
+    let rows = input_ids
+        .into_iter()
+        .zip(labels)
+        .zip(attention_masks)
+        .map(|((ids, labels), mask)| (ids, labels, mask));
+    pack_rows(py, rows, max_length, pad_token_id, label_pad_id)
+}
 
-    let mut buffer_input_ids: Vec<i64> = Vec::with_capacity(max_length);
-    let mut buffer_labels: Vec<i64> = Vec::with_capacity(max_length);
-    let mut buffer_attention_mask: Vec<i64> = Vec::with_capacity(max_length);
-
-    for ((ids, lbls), mask) in input_ids.into_iter().zip(labels).zip(attention_masks) {
-        let seq_len = ids.len();
-
-        if buffer_input_ids.len() == max_length {
-            packed_input_ids.push(std::mem::take(&mut buffer_input_ids));
-            packed_labels.push(std::mem::take(&mut buffer_labels));
-            packed_attention_mask.push(std::mem::take(&mut buffer_attention_mask));
-            buffer_input_ids = Vec::with_capacity(max_length);
-            buffer_labels = Vec::with_capacity(max_length);
-            buffer_attention_mask = Vec::with_capacity(max_length);
-        }
-
-        if buffer_input_ids.len() + seq_len <= max_length {
-            buffer_input_ids.extend(ids);
-            buffer_labels.extend(lbls);
-            buffer_attention_mask.extend(mask);
-        } else {
-            buffer_input_ids.resize(max_length, pad_token_id);
-            buffer_labels.resize(max_length, label_pad_id);
-            buffer_attention_mask.resize(max_length, 0);
-
-            packed_input_ids.push(std::mem::take(&mut buffer_input_ids));
-            packed_labels.push(std::mem::take(&mut buffer_labels));
-            packed_attention_mask.push(std::mem::take(&mut buffer_attention_mask));
-
-            buffer_input_ids = Vec::with_capacity(max_length);
-            buffer_labels = Vec::with_capacity(max_length);
-            buffer_attention_mask = Vec::with_capacity(max_length);
-
-            buffer_input_ids.extend(ids);
-            buffer_labels.extend(lbls);
-            buffer_attention_mask.extend(mask);
-        }
+fn pack_rows(
+    py: Python,
+    rows: impl Iterator<Item = (Vec<i64>, Vec<i64>, Vec<i64>)>,
+    max_length: usize,
+    pad_token_id: i64,
+    label_pad_id: i64,
+) -> PyResult<PyObject> {
+    if max_length == 0 {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "max_length must be greater than 0",
+        ));
     }
 
-    if !buffer_input_ids.is_empty() {
-        buffer_input_ids.resize(max_length, pad_token_id);
-        buffer_labels.resize(max_length, label_pad_id);
-        buffer_attention_mask.resize(max_length, 0);
+    let mut packed_input_ids = Vec::new();
+    let mut packed_labels = Vec::new();
+    let mut packed_attention_mask = Vec::new();
+    let mut used = max_length;
 
-        packed_input_ids.push(buffer_input_ids);
-        packed_labels.push(buffer_labels);
-        packed_attention_mask.push(buffer_attention_mask);
+    for (ids, labels, mask) in rows {
+        if ids.len() != labels.len() || ids.len() != mask.len() {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "input_ids, labels and attention_masks must have matching row lengths",
+            ));
+        }
+
+        // Keep short sequences together. Only split a sequence if it cannot
+        // fit in an empty row, and split all three columns at the same offsets.
+        for ((ids, labels), mask) in ids
+            .chunks(max_length)
+            .zip(labels.chunks(max_length))
+            .zip(mask.chunks(max_length))
+        {
+            if ids.len() > max_length - used {
+                packed_input_ids.push(vec![pad_token_id; max_length]);
+                packed_labels.push(vec![label_pad_id; max_length]);
+                packed_attention_mask.push(vec![0; max_length]);
+                used = 0;
+            }
+
+            let row = packed_input_ids.len() - 1;
+            let end = used + ids.len();
+            packed_input_ids[row][used..end].copy_from_slice(ids);
+            packed_labels[row][used..end].copy_from_slice(labels);
+            packed_attention_mask[row][used..end].copy_from_slice(mask);
+            used = end;
+        }
     }
 
     let result = PyDict::new(py);

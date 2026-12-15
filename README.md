@@ -109,6 +109,11 @@ result = pack_sequences(
 # Returns: {'input_ids': [...], 'labels': [...], 'attention_mask': [...]}
 ```
 
+Both packers keep sequences together when they fit in a row. Longer sequences
+span multiple rows without losing tokens. `pack_sequences` adds one EOS per
+sequence and a masked separator if EOS leaves room in the row.
+`concatenate_and_pack` keeps the supplied labels and masks aligned with the tokens.
+
 ### 3. Parallel Hashing
 
 Multi-threaded SHA256 for deduplication:
