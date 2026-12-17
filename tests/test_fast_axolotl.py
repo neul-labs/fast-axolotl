@@ -662,7 +662,11 @@ class TestStreamingRoundTrip:
 
         from datasets import Dataset
 
-        from fast_axolotl import RustStreamingDataset, is_available, streaming_dataset_reader
+        from fast_axolotl import (
+            RustStreamingDataset,
+            is_available,
+            streaming_dataset_reader,
+        )
 
         assert is_available(), "Round-trip coverage requires the built Rust extension"
         expected = {
@@ -691,7 +695,9 @@ class TestStreamingRoundTrip:
 
         batches = list(streaming_dataset_reader(str(path), "auto", batch_size=100))
         assert len(batches) == 3
-        for batch, start, end in zip(batches, (0, 100, 200), (100, 200, 250), strict=True):
+        for batch, start, end in zip(
+            batches, (0, 100, 200), (100, 200, 250), strict=True
+        ):
             assert set(batch) == set(expected)
             assert batch == {key: values[start:end] for key, values in expected.items()}
         assert list(RustStreamingDataset(str(path), "auto", batch_size=100)) == batches
