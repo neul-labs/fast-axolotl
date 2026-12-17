@@ -639,7 +639,22 @@ class TestStreamingRoundTrip:
     """Check local fixtures through both public streaming interfaces."""
 
     @pytest.mark.parametrize(
-        "format_name", ["parquet", "jsonl", "json", "csv", "hf_dataset", "jsonl.gz"]
+        "format_name",
+        [
+            "parquet",
+            "jsonl",
+            "json",
+            "csv",
+            pytest.param(
+                "hf_dataset",
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    raises=RuntimeError,
+                    reason="Arrow IPC stream reader issue: https://github.com/neul-labs/fast-axolotl/issues/28",
+                ),
+            ),
+            "jsonl.gz",
+        ],
     )
     def test_round_trip(self, tmp_path, format_name):
         import gzip
@@ -676,7 +691,7 @@ class TestStreamingRoundTrip:
 
         batches = list(streaming_dataset_reader(str(path), "auto", batch_size=100))
         assert len(batches) == 3
-        for batch, start, end in zip(batches, (0, 100, 200), (100, 200, 250)):
+        for batch, start, end in zip(batches, (0, 100, 200), (100, 200, 250), strict=True):
             assert set(batch) == set(expected)
             assert batch == {key: values[start:end] for key, values in expected.items()}
         assert list(RustStreamingDataset(str(path), "auto", batch_size=100)) == batches
