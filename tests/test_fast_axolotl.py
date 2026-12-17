@@ -633,3 +633,71 @@ class TestDelimitedAndTextReaders:
             handle.write("one\ntwo\n")
 
         assert self._rows(path, "auto") == {"text": ["one", "two"]}
+
+
+class TestStreamingRoundTrip:
+    """Check local fixtures through both public streaming interfaces."""
+
+    @pytest.mark.parametrize(
+        "format_name",
+        [
+            "parquet",
+            "jsonl",
+            "json",
+            "csv",
+            pytest.param(
+                "hf_dataset",
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    raises=RuntimeError,
+                    reason="Arrow IPC stream reader issue: https://github.com/neul-labs/fast-axolotl/issues/28",
+                ),
+            ),
+            "jsonl.gz",
+        ],
+    )
+    def test_round_trip(self, tmp_path, format_name):
+        import gzip
+        import shutil
+
+        from datasets import Dataset
+
+        from fast_axolotl import (
+            RustStreamingDataset,
+            is_available,
+            streaming_dataset_reader,
+        )
+
+        assert is_available(), "Round-trip coverage requires the built Rust extension"
+        expected = {
+            "id": list(range(250)),
+            "text": [f"synthetic row {i}" for i in range(250)],
+        }
+        dataset = Dataset.from_dict(expected)
+        if format_name == "hf_dataset":
+            path = tmp_path / "dataset"
+            dataset.save_to_disk(str(path))
+        else:
+            path = tmp_path / f"data.{format_name}"
+            if format_name == "parquet":
+                dataset.to_parquet(str(path), batch_size=100)
+            elif format_name == "csv":
+                dataset.to_csv(str(path))
+            elif format_name == "json":
+                path.write_text(json.dumps(dataset.to_list()), encoding="utf-8")
+            elif format_name == "jsonl":
+                dataset.to_json(str(path))
+            else:
+                raw = tmp_path / "source.jsonl"
+                dataset.to_json(str(raw))
+                with raw.open("rb") as source, gzip.open(path, "wb") as output:
+                    shutil.copyfileobj(source, output)
+
+        batches = list(streaming_dataset_reader(str(path), "auto", batch_size=100))
+        assert len(batches) == 3
+        for batch, start, end in zip(
+            batches, (0, 100, 200), (100, 200, 250), strict=True
+        ):
+            assert set(batch) == set(expected)
+            assert batch == {key: values[start:end] for key, values in expected.items()}
+        assert list(RustStreamingDataset(str(path), "auto", batch_size=100)) == batches
