@@ -633,3 +633,70 @@ class TestDelimitedAndTextReaders:
             handle.write("one\ntwo\n")
 
         assert self._rows(path, "auto") == {"text": ["one", "two"]}
+
+
+class TestArrowIpcReaders:
+    """Arrow IPC data in both the file and the stream format (#28)."""
+
+    @staticmethod
+    def _table(rows):
+        import pyarrow as pa
+
+        return pa.table(
+            {"id": list(range(rows)), "text": [f"row {i}" for i in range(rows)]}
+        )
+
+    @staticmethod
+    def _read(path, dataset_type, batch_size):
+        from fast_axolotl import streaming_dataset_reader
+
+        return list(
+            streaming_dataset_reader(str(path), dataset_type, batch_size=batch_size)
+        )
+
+    def test_hf_save_to_disk_directory(self, tmp_path):
+        from datasets import Dataset
+
+        path = tmp_path / "dataset"
+        Dataset.from_dict(
+            {"id": list(range(250)), "text": [f"row {i}" for i in range(250)]}
+        ).save_to_disk(str(path))
+
+        batches = self._read(path, "hf_dataset", 100)
+
+        assert [len(batch["id"]) for batch in batches] == [100, 100, 50]
+        assert [i for batch in batches for i in batch["id"]] == list(range(250))
+        assert batches[-1]["text"][-1] == "row 249"
+
+    def test_hf_directory_with_several_shards(self, tmp_path):
+        from datasets import Dataset
+
+        path = tmp_path / "dataset"
+        Dataset.from_dict({"id": list(range(250))}).save_to_disk(
+            str(path), num_shards=3
+        )
+
+        batches = self._read(path, "hf_dataset", 100)
+
+        assert [len(batch["id"]) for batch in batches] == [100, 100, 50]
+        assert [i for batch in batches for i in batch["id"]] == list(range(250))
+
+    @pytest.mark.parametrize("ipc_format", ["file", "stream"])
+    def test_arrow_file_and_stream_format(self, tmp_path, ipc_format):
+        import pyarrow as pa
+
+        table = self._table(250)
+        path = tmp_path / "data.arrow"
+        new_writer = pa.ipc.new_file if ipc_format == "file" else pa.ipc.new_stream
+        with (
+            pa.OSFile(str(path), "wb") as sink,
+            new_writer(sink, table.schema) as writer,
+        ):
+            # Write record batches of 30 rows so rows must be regrouped.
+            for batch in table.to_batches(max_chunksize=30):
+                writer.write_batch(batch)
+
+        batches = self._read(path, "auto", 100)
+
+        assert [len(batch["id"]) for batch in batches] == [100, 100, 50]
+        assert [i for batch in batches for i in batch["id"]] == list(range(250))
