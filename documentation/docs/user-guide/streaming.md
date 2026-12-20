@@ -86,6 +86,10 @@ Pass the directory written by `Dataset.save_to_disk` to
 If `state.json` is absent, it reads only top-level `data-*-of-*.arrow` files
 in filename order.
 
+Signed and unsigned 8-bit and 16-bit Arrow integers are returned as Python
+`int` values, including list elements such as those in `attention_mask`.
+Null elements are returned as `None`.
+
 For a saved `DatasetDict`, pass a split subdirectory such as `corpus/train`.
 Reading the parent directory raises `ValueError` to avoid mixing splits.
 

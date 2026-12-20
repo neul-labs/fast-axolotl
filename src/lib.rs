@@ -1077,6 +1077,25 @@ fn arrow_array_to_py_objects(
     use arrow::array::*;
     use arrow::datatypes::*;
 
+    fn small_integers<T: ArrowPrimitiveType>(
+        array: &ArrayRef,
+        py: Python<'_>,
+    ) -> Result<Vec<PyObject>, FastAxolotlError>
+    where
+        i32: From<T::Native>,
+    {
+        let values =
+            array
+                .as_primitive_opt::<T>()
+                .ok_or_else(|| FastAxolotlError::InvalidFormat {
+                    message: format!("Expected a primitive array for {:?}", array.data_type()),
+                })?;
+        Ok(values
+            .iter()
+            .map(|v| v.map(i32::from).into_pyobject(py).unwrap().unbind())
+            .collect())
+    }
+
     let py_objects = Python::with_gil(|py| -> Result<Vec<PyObject>, FastAxolotlError> {
         match array.data_type() {
             DataType::Utf8 => {
@@ -1128,6 +1147,10 @@ fn arrow_array_to_py_objects(
                 }
                 Ok(result)
             }
+            DataType::Int8 => small_integers::<Int8Type>(array, py),
+            DataType::Int16 => small_integers::<Int16Type>(array, py),
+            DataType::UInt8 => small_integers::<UInt8Type>(array, py),
+            DataType::UInt16 => small_integers::<UInt16Type>(array, py),
             DataType::Int32 => {
                 let int_array = array.as_any().downcast_ref::<Int32Array>().ok_or_else(|| {
                     FastAxolotlError::InvalidFormat {

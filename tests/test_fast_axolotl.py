@@ -668,6 +668,38 @@ class TestArrowIpcReaders:
         assert [i for batch in batches for i in batch["id"]] == list(range(250))
         assert batches[-1]["text"][-1] == "row 249"
 
+    def test_hf_attention_mask(self, tmp_path):
+        from datasets import Dataset
+
+        ds = Dataset.from_dict({"input_ids": [[10, 42]], "attention_mask": [[1, 0]]})
+        ds.save_to_disk(str(tmp_path))
+
+        (batch,) = self._read(tmp_path, "hf_dataset", 100)
+        assert batch["input_ids"] == [[10, 42]]
+        assert batch["attention_mask"] == [[1, 0]]
+        assert all(type(value) is int for value in batch["attention_mask"][0])
+
+    @pytest.mark.parametrize(
+        "dtype, low, high",
+        [
+            ("int8", -128, 127),
+            ("int16", -32768, 32767),
+            ("uint8", 0, 255),
+            ("uint16", 0, 65535),
+        ],
+    )
+    def test_small_integer_columns(self, tmp_path, dtype, low, high):
+        import pyarrow as pa
+
+        values = [low, None, high]
+        table = pa.table({"value": pa.array(values, type=dtype)})
+        path = tmp_path / "small.arrow"
+        with pa.ipc.new_file(str(path), table.schema) as writer:
+            writer.write_table(table)
+
+        (batch,) = self._read(path, "arrow", 100)
+        assert batch["value"] == values
+
     def test_hf_directory_with_several_shards(self, tmp_path):
         from datasets import Dataset
 
