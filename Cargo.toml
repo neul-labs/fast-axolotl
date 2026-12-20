@@ -28,7 +28,7 @@ arrow-arith = "54"
 arrow-array = "54"
 arrow-buffer = "54"
 arrow-data = "54"
-arrow-ipc = "54"
+arrow-ipc = { version = "54", features = ["lz4", "zstd"] }
 arrow-json = "54"
 arrow-csv = "54"
 

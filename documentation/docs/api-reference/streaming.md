@@ -29,6 +29,10 @@ keys are column names and the values are batch-sized columns.
 | `batch_size` | `int` | `1000` | rows per yielded batch |
 | `num_threads` | `int` | `4` | worker threads for I/O / decode |
 
+Arrow IPC and Feather V2 readers support uncompressed, LZ4 and Zstandard
+record batches. For example, reading five 10-row batches with `batch_size=2`
+yields 25 batches of two rows, in file order.
+
 ```python
 from fast_axolotl import streaming_dataset_reader
 

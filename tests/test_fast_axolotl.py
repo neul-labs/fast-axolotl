@@ -654,6 +654,43 @@ class TestArrowIpcReaders:
             streaming_dataset_reader(str(path), dataset_type, batch_size=batch_size)
         )
 
+    @pytest.mark.parametrize(
+        ("dataset_type", "compression"),
+        [
+            ("arrow", None),
+            ("feather", "lz4"),
+            ("feather", "zstd"),
+            ("hf_dataset", None),
+        ],
+    )
+    def test_batch_size_does_not_limit_input_batches(
+        self, tmp_path, dataset_type, compression
+    ):
+        # Five input batches exceed the requested two rows per output batch (#14).
+        table = self._table(50)
+        path = tmp_path / f"data.{dataset_type}"
+        if dataset_type == "hf_dataset":
+            from datasets import Dataset
+
+            Dataset(table).save_to_disk(str(path), num_shards=5)
+        elif dataset_type == "feather":
+            from pyarrow import feather
+
+            feather.write_feather(table, path, compression=compression, chunksize=10)
+        else:
+            import pyarrow as pa
+
+            with (
+                pa.OSFile(str(path), "wb") as sink,
+                pa.ipc.new_file(sink, table.schema) as writer,
+            ):
+                writer.write_table(table, max_chunksize=10)
+
+        batches = self._read(path, dataset_type, 2)
+
+        assert [len(batch["id"]) for batch in batches] == [2] * 25
+        assert [i for batch in batches for i in batch["id"]] == list(range(50))
+
     def test_hf_save_to_disk_directory(self, tmp_path):
         from datasets import Dataset
 
