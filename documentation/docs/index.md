@@ -90,7 +90,7 @@ All formats transparently support **ZSTD** (`.zst`) and **Gzip** (`.gz`) compres
 
 ## Project Status
 
-`fast-axolotl` is authored by Dipankar Sarkar (`me@dipankar.name`) and maintained by the team at Neul Labs. The package is MIT-licensed and currently at version **0.2.0**.
+`fast-axolotl` is authored by Dipankar Sarkar and maintained by the team at Neul Labs. The package is MIT-licensed and currently at version **0.2.0**.
 
 - Issues: [github.com/neul-labs/fast-axolotl/issues](https://github.com/neul-labs/fast-axolotl/issues)
 - Discussions: [github.com/neul-labs/fast-axolotl/discussions](https://github.com/neul-labs/fast-axolotl/discussions)
