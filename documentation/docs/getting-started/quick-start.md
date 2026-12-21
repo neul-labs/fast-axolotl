@@ -94,10 +94,10 @@ padded = pad_sequences(
 #  [4, 5, 0, 0, 0, 0, 0, 0]]
 ```
 
-## Option 3: HuggingFace-Compatible Streaming
+## Option 3: Streaming rows or batches
 
-`RustStreamingDataset` is a thin HuggingFace-compatible wrapper that yields
-batches as Python dicts:
+Use `to_iterable_dataset(path, "parquet")` for a Hugging Face iterable of
+individual rows. To process column-oriented batches, use `RustStreamingDataset`:
 
 ```python
 from fast_axolotl import RustStreamingDataset

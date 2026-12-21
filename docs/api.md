@@ -157,6 +157,33 @@ for batch in streaming_dataset_reader("data.parquet", "parquet", batch_size=5000
 
 ---
 
+### to_iterable_dataset
+
+```python
+def to_iterable_dataset(
+    file_path: str,
+    dataset_type: str,
+    batch_size: int = 1000,
+    num_threads: int = 4
+) -> datasets.IterableDataset
+```
+
+Accepts the same arguments as `streaming_dataset_reader` and yields one dictionary
+per row. Each iteration reopens the input as a single Hugging Face shard.
+The Rust reader still builds all batches before yielding the first row.
+An empty JSONL file yields no rows. A batch with no columns (for example, only empty
+JSON objects) raises `ValueError` because the batch has no row count.
+
+```python
+from fast_axolotl import to_iterable_dataset
+
+rows = to_iterable_dataset("data.jsonl", "jsonl")
+for row in rows.take(5):
+    print(row["text"])
+```
+
+---
+
 ### RustStreamingDataset
 
 ```python
@@ -171,7 +198,9 @@ class RustStreamingDataset:
     )
 ```
 
-HuggingFace Dataset-compatible wrapper for Rust-based streaming.
+Iterates over column-oriented batches. Calling `dataset.with_format("numpy")`
+returns a separate Hugging Face iterable of formatted rows. Iterating over the
+original `dataset` still yields batches.
 
 **Example:**
 ```python
@@ -403,6 +432,7 @@ from fast_axolotl import (
 
     # Streaming
     streaming_dataset_reader,
+    to_iterable_dataset,
     RustStreamingDataset,
     create_rust_streaming_dataset,
     should_use_rust_streaming,

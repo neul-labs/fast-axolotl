@@ -54,7 +54,7 @@ You can also use fast-axolotl functions directly without axolotl.
 
 ### Streaming Data Loading
 
-Load large datasets efficiently without loading everything into memory:
+Read column-oriented batches with the Rust reader:
 
 ```python
 from fast_axolotl import streaming_dataset_reader
@@ -71,6 +71,23 @@ for batch in streaming_dataset_reader(
     labels = batch.get("label", [])
     process(texts, labels)
 ```
+
+#### Using Hugging Face Trainer
+
+For a Parquet file with tokenized, equal-length `input_ids` and `labels`, pass
+individual rows to `Trainer`. Set `max_steps` because the iterable has no length.
+
+```python
+from transformers import Trainer, TrainingArguments
+from fast_axolotl import to_iterable_dataset
+
+train = to_iterable_dataset("train.parquet", "parquet").shuffle(buffer_size=1000)
+args = TrainingArguments(output_dir="out", max_steps=100)
+trainer = Trainer(model=model, args=args, train_dataset=train)
+```
+
+Use your initialized `model` above. The reader's `batch_size` controls how rows
+are read. Trainer batches them separately for training.
 
 #### Supported Formats
 

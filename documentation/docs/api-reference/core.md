@@ -139,6 +139,7 @@ __all__ = [
     "detect_format",
     # Streaming
     "streaming_dataset_reader",
+    "to_iterable_dataset",
     "RustStreamingDataset",
     "create_rust_streaming_dataset",
     "should_use_rust_streaming",

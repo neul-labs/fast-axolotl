@@ -108,7 +108,18 @@ Changing `batch_size` can change the result. For example, `007` and `abc`
 in one batch stay strings, but `007` in a batch by itself becomes the integer
 `7`. Check for differing schemas before concatenating batches in Arrow.
 
-## HuggingFace-Compatible Wrapper
+## Hugging Face rows and Rust batches
+
+For row operations like `map`, `shuffle`, and `take`, use the Hugging Face
+`IterableDataset` returned by `to_iterable_dataset`:
+
+```python
+from fast_axolotl import to_iterable_dataset
+
+rows = to_iterable_dataset("/data/train.parquet", "parquet")
+for row in rows.shuffle(buffer_size=1000).take(5):
+    print(row["text"])
+```
 
 `RustStreamingDataset` exposes the same reader as an iterable class - useful
 for slotting into existing dataset pipelines:

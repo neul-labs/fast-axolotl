@@ -288,6 +288,7 @@ class TestShim:
             "list_supported_formats",
             "detect_format",
             "streaming_dataset_reader",
+            "to_iterable_dataset",
             "RustStreamingDataset",
             "pack_sequences",
             "concatenate_and_pack",
@@ -995,3 +996,76 @@ class TestStreamingRoundTrip:
         dataset = RustStreamingDataset(str(path), "parquet", batch_size=self.BATCH_SIZE)
 
         self._check(list(dataset))
+
+    @pytest.mark.parametrize("dataset_type", ["parquet", "jsonl"])
+    def test_to_iterable_dataset(self, tmp_path, dataset_type):
+        from datasets import IterableDataset, load_dataset
+
+        from fast_axolotl import to_iterable_dataset
+
+        path = tmp_path / f"data.{dataset_type}"
+        if dataset_type == "parquet":
+            self._dataset().to_parquet(str(path))
+        else:
+            self._dataset().to_json(str(path), lines=True)
+
+        expected = list(
+            load_dataset(
+                "json" if dataset_type == "jsonl" else "parquet",
+                data_files=str(path),
+                split="train",
+                streaming=True,
+            )
+        )
+        dataset = to_iterable_dataset(str(path), dataset_type, self.BATCH_SIZE)
+        assert isinstance(dataset, IterableDataset)
+        assert len(expected) == self.ROWS
+        assert list(dataset) == expected
+        mapped = dataset.map(lambda row: {"double": row["id"] * 2})
+        assert [row["double"] for row in mapped.take(3)] == [0, 2, 4]
+        shuffled = dataset.shuffle(seed=42, buffer_size=10)
+        assert sorted(shuffled, key=lambda row: row["id"]) == expected
+
+    def test_with_format_returns_formatted_rows_and_preserves_batches(self, tmp_path):
+        import numpy as np
+        from datasets import IterableDataset
+
+        from fast_axolotl import RustStreamingDataset
+
+        path = tmp_path / "data.parquet"
+        self._dataset().to_parquet(str(path))
+        batches = RustStreamingDataset(str(path), "parquet", self.BATCH_SIZE)
+        rows = batches.with_format("numpy")
+        assert isinstance(rows, IterableDataset)
+        value = next(iter(rows))["id"]
+        assert isinstance(value, (np.ndarray, np.integer))
+        assert value.item() == 0
+        self._check(list(batches))
+
+    def test_iterable_dataset_reopens_input_after_pickling(self, tmp_path):
+        import pickle
+
+        from fast_axolotl.streaming import to_iterable_dataset
+
+        path = tmp_path / "data.jsonl"
+        rows = pickle.loads(pickle.dumps(to_iterable_dataset(str(path), "jsonl")))
+        path.write_text("")
+        assert list(rows) == []
+        path.write_text('{"tokens": [1, 2]}\n{"tokens": null}\n')
+        assert list(rows) == [{"tokens": [1, 2]}, {"tokens": None}]
+
+    def test_iterable_dataset_does_not_silently_drop_empty_objects(self, tmp_path):
+        from fast_axolotl import to_iterable_dataset
+
+        path = tmp_path / "data.jsonl"
+        rows = to_iterable_dataset(str(path), "jsonl", batch_size=2)
+        path.write_text("{}\n")
+        with pytest.raises(ValueError, match="no columns"):
+            list(rows)
+
+        path.write_text('{}\n{"id": 1}\n')
+        assert list(rows) == [{"id": None}, {"id": 1}]
+
+        path.write_text('{}\n{"id": 1}\n{}\n{}\n')
+        with pytest.raises(ValueError, match="no columns"):
+            list(rows)

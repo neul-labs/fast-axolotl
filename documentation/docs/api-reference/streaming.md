@@ -1,6 +1,6 @@
 # Streaming API
 
-This page covers the streaming reader, its HuggingFace-compatible wrapper,
+This page covers the streaming reader, the Hugging Face row adapter,
 and the helper functions Axolotl uses to decide whether to switch streaming
 on.
 
@@ -51,6 +51,24 @@ Raises:
 
 ---
 
+## `to_iterable_dataset`
+
+```python
+def to_iterable_dataset(
+    file_path: str,
+    dataset_type: str,
+    batch_size: int = 1000,
+    num_threads: int = 4,
+) -> datasets.IterableDataset
+```
+
+Returns a Hugging Face iterable dataset with one dictionary per row. Each
+iteration calls the Rust reader again. The input is a single shard, and
+the reader builds all batches before returning the first one. A batch with
+no columns has no row count, so the adapter raises `ValueError` for it.
+
+---
+
 ## `RustStreamingDataset`
 
 ```python
@@ -65,9 +83,10 @@ class RustStreamingDataset:
     )
 ```
 
-HuggingFace-Dataset-compatible iterable wrapper around
+Iterable wrapper around
 [`streaming_dataset_reader`](#streaming_dataset_reader). Iteration yields
-the same `Dict[str, List[Any]]` batches.
+the same `Dict[str, List[Any]]` batches. Calling `with_format("numpy")` returns
+a separate Hugging Face iterable of formatted rows.
 
 ```python
 from fast_axolotl import RustStreamingDataset

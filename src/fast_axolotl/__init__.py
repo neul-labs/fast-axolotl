@@ -28,7 +28,10 @@ import axolotl
 import logging
 import sys
 from importlib.metadata import PackageNotFoundError, version as _distribution_version
-from typing import Iterator, Dict, Any, Optional, List, Tuple
+from typing import TYPE_CHECKING, Iterator, Dict, Any, Optional, List, Tuple
+
+if TYPE_CHECKING:
+    import datasets
 
 LOG = logging.getLogger(__name__)
 
@@ -358,8 +361,40 @@ def streaming_dataset_reader(
         yield batch
 
 
+def _iter_dataset_rows(
+    file_path: str, dataset_type: str, batch_size: int, num_threads: int
+) -> Iterator[Dict[str, Any]]:
+    for batch in streaming_dataset_reader(
+        file_path, dataset_type, batch_size, num_threads
+    ):
+        if not batch:
+            raise ValueError(
+                "Cannot determine row count for a batch with no columns. "
+                "Include at least one field in each record."
+            )
+        for values in zip(*batch.values(), strict=True):
+            yield dict(zip(batch, values, strict=True))
+
+
+def to_iterable_dataset(
+    file_path: str, dataset_type: str, batch_size: int = 1000, num_threads: int = 4
+) -> "datasets.IterableDataset":
+    """Return a Hugging Face iterable dataset yielding one dictionary per row."""
+    from datasets import IterableDataset
+
+    return IterableDataset.from_generator(
+        _iter_dataset_rows,
+        gen_kwargs={
+            "file_path": file_path,
+            "dataset_type": dataset_type,
+            "batch_size": batch_size,
+            "num_threads": num_threads,
+        },
+    )
+
+
 class RustStreamingDataset:
-    """HuggingFace Dataset-compatible wrapper for Rust-based streaming."""
+    """Iterate over column-oriented batches from the Rust reader."""
 
     def __init__(
         self,
@@ -383,8 +418,11 @@ class RustStreamingDataset:
             self.file_path, self.dataset_type, self.batch_size, self.num_threads
         )
 
-    def with_format(self, format: str):
-        return self
+    def with_format(self, format: str) -> "datasets.IterableDataset":
+        """Return formatted Hugging Face rows without changing batch iteration."""
+        return to_iterable_dataset(
+            self.file_path, self.dataset_type, self.batch_size, self.num_threads
+        ).with_format(format)
 
 
 def create_rust_streaming_dataset(
@@ -394,7 +432,7 @@ def create_rust_streaming_dataset(
     num_threads: int = 4,
     dataset_keep_in_memory: bool = False,
 ) -> RustStreamingDataset:
-    """Create a HuggingFace-compatible streaming dataset using Rust."""
+    """Create a re-iterable source of column-oriented Rust batches."""
     return RustStreamingDataset(
         file_path, dataset_type, batch_size, num_threads, dataset_keep_in_memory
     )
@@ -604,6 +642,7 @@ __all__ = [
     "detect_format",
     # Streaming
     "streaming_dataset_reader",
+    "to_iterable_dataset",
     "RustStreamingDataset",
     "create_rust_streaming_dataset",
     "should_use_rust_streaming",
