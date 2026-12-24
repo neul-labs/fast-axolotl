@@ -1219,3 +1219,28 @@ class TestStreamingRoundTrip:
         path.write_text('{}\n{"id": 1}\n{}\n{}\n')
         with pytest.raises(ValueError, match="no columns"):
             list(rows)
+
+
+class TestDictionaryEncodedColumns:
+    """Dictionary-encoded columns decode to their values, not debug strings (#54)."""
+
+    def test_dictionary_encoded_parquet_column_is_decoded(self, tmp_path):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        from fast_axolotl import streaming_dataset_reader
+
+        path = tmp_path / "data.parquet"
+        table = pa.table(
+            {"language": pa.array(["en", "fr", None, "en"]).dictionary_encode()}
+        )
+        pq.write_table(table, path)
+
+        batches = list(streaming_dataset_reader(str(path), "auto", batch_size=10))
+
+        assert [v for batch in batches for v in batch["language"]] == [
+            "en",
+            "fr",
+            None,
+            "en",
+        ]

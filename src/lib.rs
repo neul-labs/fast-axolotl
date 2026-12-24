@@ -1295,6 +1295,12 @@ fn arrow_array_to_py_objects(
                 }
                 Ok(result)
             }
+            DataType::Dictionary(_, value_type) => {
+                // Decode dictionary-encoded columns (pandas `category`, Polars
+                // `Categorical`, ...) to their value type, then convert those values.
+                let decoded = arrow::compute::cast(array, value_type)?;
+                arrow_array_to_py_objects(&decoded)
+            }
             _ => {
                 // Fallback for other types - convert to string representation
                 let mut result = Vec::with_capacity(array.len());
