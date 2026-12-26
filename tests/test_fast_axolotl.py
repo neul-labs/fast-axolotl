@@ -924,6 +924,27 @@ class TestArrowIpcReaders:
         (batch,) = self._read(path, "arrow", 100)
         assert batch["value"] == values
 
+    def test_arrow_list_columns(self, tmp_path):
+        import pyarrow as pa
+
+        table = pa.table(
+            {
+                "input_ids": pa.array(
+                    [[1, 2], None, [], [3, None]], type=pa.large_list(pa.int64())
+                ),
+                "embedding": pa.array(
+                    [[0, 0.5, 1, -1], None, [1, 2, 3, 4], [0, None, 2, 3]],
+                    type=pa.list_(pa.float32(), 4),
+                ),
+            }
+        )
+        path = tmp_path / "lists.arrow"
+        with pa.ipc.new_file(str(path), table.schema) as writer:
+            writer.write_table(table)
+
+        (batch,) = self._read(path, "arrow", 100)
+        assert batch == table.to_pydict()
+
     def test_hf_directory_with_several_shards(self, tmp_path):
         from datasets import Dataset
 

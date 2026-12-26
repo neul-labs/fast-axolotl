@@ -90,6 +90,10 @@ for batch in streaming_dataset_reader(
 
 Supports: Parquet, Arrow, JSON, JSONL, CSV, Text (with ZSTD/Gzip compression)
 
+Arrow `List`, `LargeList` and `FixedSizeList` values arrive as Python lists.
+For example, a `LargeList<Int64>` column with a null row, an empty list and a
+list containing a null element can yield `[None, [], [3, None]]`.
+
 For JSON and JSONL records, each batch includes the fields seen in that batch.
 A missing field gets `None` at that row's position, so values stay aligned across columns.
 
