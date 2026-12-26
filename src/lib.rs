@@ -1174,6 +1174,49 @@ fn arrow_array_to_py_objects(
                 }
                 Ok(result)
             }
+            DataType::Binary => {
+                let binary_array =
+                    array
+                        .as_any()
+                        .downcast_ref::<BinaryArray>()
+                        .ok_or_else(|| FastAxolotlError::InvalidFormat {
+                            message: format!("Expected BinaryArray, got {:?}", array.data_type()),
+                        })?;
+                let mut result = Vec::with_capacity(binary_array.len());
+                for i in 0..binary_array.len() {
+                    if binary_array.is_null(i) {
+                        result.push(py.None().into_any().into_pyobject(py).unwrap().unbind());
+                    } else {
+                        result.push(
+                            pyo3::types::PyBytes::new(py, binary_array.value(i))
+                                .into_any()
+                                .unbind(),
+                        );
+                    }
+                }
+                Ok(result)
+            }
+            DataType::LargeBinary => {
+                let binary_array = array
+                    .as_any()
+                    .downcast_ref::<LargeBinaryArray>()
+                    .ok_or_else(|| FastAxolotlError::InvalidFormat {
+                        message: format!("Expected LargeBinaryArray, got {:?}", array.data_type()),
+                    })?;
+                let mut result = Vec::with_capacity(binary_array.len());
+                for i in 0..binary_array.len() {
+                    if binary_array.is_null(i) {
+                        result.push(py.None().into_any().into_pyobject(py).unwrap().unbind());
+                    } else {
+                        result.push(
+                            pyo3::types::PyBytes::new(py, binary_array.value(i))
+                                .into_any()
+                                .unbind(),
+                        );
+                    }
+                }
+                Ok(result)
+            }
             DataType::Int8 => small_integers::<Int8Type>(array, py),
             DataType::Int16 => small_integers::<Int16Type>(array, py),
             DataType::UInt8 => small_integers::<UInt8Type>(array, py),
