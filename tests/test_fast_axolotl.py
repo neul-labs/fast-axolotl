@@ -1111,6 +1111,36 @@ class TestStreamingRoundTrip:
         self._check(self._read(path))
         self._check(self._read(path, "parquet"))
 
+    def test_list_of_structs_becomes_dicts(self, tmp_path):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+        from datasets import IterableDataset, load_dataset
+
+        from fast_axolotl import streaming_dataset_reader, to_iterable_dataset
+
+        message_type = pa.struct([("role", pa.string()), ("content", pa.string())])
+        messages = [
+            [
+                {"role": "user", "content": "hi"},
+                {"role": "assistant", "content": "hello"},
+            ],
+            [],
+            None,
+        ]
+        path = tmp_path / "chat.parquet"
+        array = pa.array(messages, type=pa.list_(message_type))
+        pq.write_table(pa.table({"messages": array}), str(path))
+
+        batches = list(streaming_dataset_reader(str(path), "parquet", batch_size=100))
+        assert [row for batch in batches for row in batch["messages"]] == messages
+
+        expected = list(
+            load_dataset("parquet", data_files=str(path), split="train", streaming=True)
+        )
+        dataset = to_iterable_dataset(str(path), "parquet", 100)
+        assert isinstance(dataset, IterableDataset)
+        assert list(dataset) == expected
+
     def test_jsonl(self, tmp_path):
         path = tmp_path / "data.jsonl"
         self._dataset().to_json(str(path), lines=True)
