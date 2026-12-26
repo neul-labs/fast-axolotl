@@ -1,5 +1,5 @@
 [build-system]
-requires = ["maturin>=1.4,<2.0"]
+requires = ["maturin>=1.16.0,<2.0"]
 build-backend = "maturin"
 
 [project]
@@ -29,16 +29,16 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
-    "datasets>=2.14.0",
+    "datasets>=5.2.0",
     "numpy>=1.24.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "hypothesis>=6.0",
-    "pytest>=7.0",
-    "pytest-cov>=4.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
 ]
 
 [project.urls]
@@ -55,10 +55,10 @@ module-name = "fast_axolotl._rust_ext"
 [dependency-groups]
 dev = [
     "hypothesis>=6.0",
-    "pytest>=7.0",
-    "pytest-cov>=4.0",
-    "ruff>=0.1.0",
-    "maturin>=1.4,<2.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+    "maturin>=1.16.0,<2.0",
 ]
 
 [tool.ruff]
