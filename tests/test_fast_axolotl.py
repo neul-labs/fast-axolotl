@@ -501,6 +501,36 @@ class TestJsonReader:
         assert "First error: Line 3:" in result.stderr
         assert json.loads(result.stdout) == [{"id": [1, None], "input": [None, 2]}]
 
+    @pytest.mark.parametrize("format_name", ["json", "jsonl"])
+    def test_non_object_rows_match_in_json_and_jsonl(self, tmp_path, format_name):
+        # Non-object rows are skipped with a warning in both readers, so the same
+        # rows produce the same output whichever format the data is stored in.
+        rows = [{"id": 1}, "hello", [1, 2], {"id": 4}]
+        path = tmp_path / f"data.{format_name}"
+        data = (
+            json.dumps(rows)
+            if format_name == "json"
+            else "\n".join(map(json.dumps, rows))
+        )
+        path.write_text(data, encoding="utf-8")
+
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import json, sys; from fast_axolotl import streaming_dataset_reader; "
+                "print(json.dumps(list(streaming_dataset_reader("
+                "sys.argv[1], 'auto', batch_size=10))))",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert "Skipped 2 non-object rows" in result.stderr
+        assert "expected a JSON object, got string" in result.stderr
+        assert json.loads(result.stdout) == [{"id": [1, 4]}]
+
 
 @pytest.mark.skipif(
     not pytest.importorskip("fast_axolotl").is_available(),

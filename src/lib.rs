@@ -813,18 +813,28 @@ struct JsonBatch {
     rows: usize,
 }
 
+/// Name of a JSON value's type, used in warnings about skipped rows.
+fn json_type_name(value: &serde_json::Value) -> &'static str {
+    match value {
+        serde_json::Value::Null => "null",
+        serde_json::Value::Bool(_) => "boolean",
+        serde_json::Value::Number(_) => "number",
+        serde_json::Value::String(_) => "string",
+        serde_json::Value::Array(_) => "array",
+        serde_json::Value::Object(_) => "object",
+    }
+}
+
 impl JsonBatch {
-    fn push(&mut self, value: serde_json::Value) {
-        if let serde_json::Value::Object(obj) = value {
-            Python::with_gil(|py| {
-                for (key, value) in obj {
-                    let column = self.columns.entry(key).or_default();
-                    // Fill gaps only when the field reappears or the batch ends.
-                    column.resize_with(self.rows, || py.None());
-                    column.push(json_value_to_py_object(value).unwrap_or_else(|_| py.None()));
-                }
-            });
-        }
+    fn push(&mut self, obj: serde_json::Map<String, serde_json::Value>) {
+        Python::with_gil(|py| {
+            for (key, value) in obj {
+                let column = self.columns.entry(key).or_default();
+                // Fill gaps only when the field reappears or the batch ends.
+                column.resize_with(self.rows, || py.None());
+                column.push(json_value_to_py_object(value).unwrap_or_else(|_| py.None()));
+            }
+        });
         self.rows += 1;
     }
 
@@ -846,6 +856,8 @@ async fn read_jsonl_from_reader<R: BufRead>(
     let mut batch = JsonBatch::default();
     let mut skipped_count = 0;
     let mut first_error: Option<String> = None;
+    let mut skipped_non_object = 0;
+    let mut first_non_object: Option<String> = None;
 
     for (line_index, line) in reader.lines().enumerate() {
         let line = line?;
@@ -863,7 +875,21 @@ async fn read_jsonl_from_reader<R: BufRead>(
                 continue;
             }
         };
-        batch.push(value);
+        let obj = match value {
+            serde_json::Value::Object(obj) => obj,
+            other => {
+                skipped_non_object += 1;
+                if first_non_object.is_none() {
+                    first_non_object = Some(format!(
+                        "Line {}: expected a JSON object, got {}",
+                        line_index + 1,
+                        json_type_name(&other)
+                    ));
+                }
+                continue;
+            }
+        };
+        batch.push(obj);
         if batch.rows >= batch_size {
             batches.push(std::mem::take(&mut batch).finish());
         }
@@ -886,6 +912,15 @@ async fn read_jsonl_from_reader<R: BufRead>(
         );
     }
 
+    if skipped_non_object > 0 {
+        eprintln!(
+            "warning: Skipped {} non-object rows while reading JSONL. \
+             First error: {}",
+            skipped_non_object,
+            first_non_object.unwrap_or_else(|| "unknown".to_string())
+        );
+    }
+
     Ok(batches)
 }
 
@@ -902,16 +937,40 @@ async fn read_json_from_reader<R: Read>(
     let mut batch = JsonBatch::default();
 
     if let serde_json::Value::Array(arr) = value {
-        for item in arr {
-            if item.is_object() {
-                batch.push(item);
-                if batch.rows >= batch_size {
-                    batches.push(std::mem::take(&mut batch).finish());
+        let mut skipped_non_object = 0;
+        let mut first_non_object: Option<String> = None;
+
+        for (index, item) in arr.into_iter().enumerate() {
+            let obj = match item {
+                serde_json::Value::Object(obj) => obj,
+                other => {
+                    skipped_non_object += 1;
+                    if first_non_object.is_none() {
+                        first_non_object = Some(format!(
+                            "Item {}: expected a JSON object, got {}",
+                            index,
+                            json_type_name(&other)
+                        ));
+                    }
+                    continue;
                 }
+            };
+            batch.push(obj);
+            if batch.rows >= batch_size {
+                batches.push(std::mem::take(&mut batch).finish());
             }
         }
-    } else if value.is_object() {
-        batch.push(value);
+
+        if skipped_non_object > 0 {
+            eprintln!(
+                "warning: Skipped {} non-object rows while reading JSON. \
+                 First error: {}",
+                skipped_non_object,
+                first_non_object.unwrap_or_else(|| "unknown".to_string())
+            );
+        }
+    } else if let serde_json::Value::Object(obj) = value {
+        batch.push(obj);
     }
 
     if batch.rows > 0 {
