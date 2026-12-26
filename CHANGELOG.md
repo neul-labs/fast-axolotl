@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Compressed Feather batches decode without losing rows.
 - Small Arrow integers come back as Python `int`s in streaming batches.
+- Arrow `LargeList` and `FixedSizeList` columns now yield Python lists in streaming batches.
 - TSV files are read with a tab delimiter, and `.txt` files as plain text.
 - JSON and JSONL columns stay aligned when some rows are missing fields.
 

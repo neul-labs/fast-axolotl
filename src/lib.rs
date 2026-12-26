@@ -1096,6 +1096,33 @@ fn arrow_array_to_py_objects(
             .collect())
     }
 
+    fn list_values<T>(array: &ArrayRef, py: Python<'_>) -> Result<Vec<PyObject>, FastAxolotlError>
+    where
+        T: Array + 'static,
+        for<'a> &'a T: ArrayAccessor<Item = ArrayRef>,
+    {
+        let lists =
+            array
+                .as_any()
+                .downcast_ref::<T>()
+                .ok_or_else(|| FastAxolotlError::InvalidFormat {
+                    message: format!("Expected a list array for {:?}", array.data_type()),
+                })?;
+        let mut result = Vec::with_capacity(lists.len());
+        for i in 0..lists.len() {
+            if lists.is_null(i) {
+                result.push(py.None());
+            } else {
+                let values = arrow_array_to_py_objects(&lists.value(i))?;
+                let list = PyList::new(py, values).map_err(|e| FastAxolotlError::Runtime {
+                    message: format!("Failed to create PyList: {e}"),
+                })?;
+                result.push(list.unbind().into());
+            }
+        }
+        Ok(result)
+    }
+
     let py_objects = Python::with_gil(|py| -> Result<Vec<PyObject>, FastAxolotlError> {
         match array.data_type() {
             DataType::Utf8 => {
@@ -1273,28 +1300,9 @@ fn arrow_array_to_py_objects(
                 }
                 Ok(result)
             }
-            DataType::List(_) => {
-                let list_array = array.as_any().downcast_ref::<ListArray>().ok_or_else(|| {
-                    FastAxolotlError::InvalidFormat {
-                        message: format!("Expected ListArray, got {:?}", array.data_type()),
-                    }
-                })?;
-                let mut result = Vec::with_capacity(list_array.len());
-                for i in 0..list_array.len() {
-                    if list_array.is_null(i) {
-                        result.push(py.None().into_any().into_pyobject(py).unwrap().unbind());
-                    } else {
-                        let inner = list_array.value(i);
-                        let inner_py = arrow_array_to_py_objects(&inner)?;
-                        let py_list =
-                            PyList::new(py, inner_py).map_err(|e| FastAxolotlError::Runtime {
-                                message: format!("Failed to create PyList: {}", e),
-                            })?;
-                        result.push(py_list.unbind().into());
-                    }
-                }
-                Ok(result)
-            }
+            DataType::List(_) => list_values::<ListArray>(array, py),
+            DataType::LargeList(_) => list_values::<LargeListArray>(array, py),
+            DataType::FixedSizeList(_, _) => list_values::<FixedSizeListArray>(array, py),
             _ => {
                 // Fallback for other types - convert to string representation
                 let mut result = Vec::with_capacity(array.len());
