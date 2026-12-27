@@ -1,11 +1,11 @@
 # Installation
 
 `fast-axolotl` ships pre-built wheels for Linux, macOS, and Windows on Python
-3.10-3.12. For most users a single `pip install` is enough.
+3.10-3.13. For most users a single `pip install` is enough.
 
 ## Requirements
 
-- **Python**: 3.10, 3.11, or 3.12 (3.9 is not supported, 3.13+ is not yet tested)
+- **Python**: 3.10, 3.11, 3.12, or 3.13 (3.9 is not supported)
 - **Operating system**: Linux (x86_64, aarch64), macOS (x86_64, arm64), or Windows (x86_64)
 - **Runtime deps**: `datasets >= 2.14.0`, `numpy >= 1.24.0` (installed automatically)
 
@@ -106,7 +106,7 @@ Typical causes:
    ```bash
    maturin develop --release
    ```
-2. Your Python version is outside the 3.10-3.12 range.
+2. Your Python version is outside the 3.10-3.13 range.
 3. The wheel for your platform is missing - reinstall with `--no-cache-dir`:
    ```bash
    pip install --force-reinstall --no-cache-dir fast-axolotl
