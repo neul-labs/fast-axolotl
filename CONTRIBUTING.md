@@ -89,3 +89,6 @@ For security matters, report privately through [Report a vulnerability](https://
 - Ask questions in the Q&A category of this repository's [Discussions](https://github.com/neul-labs/fast-axolotl/discussions).
 - The organization-wide [contributing guide](https://github.com/neul-labs/.github/blob/main/CONTRIBUTING.md) and [code of conduct](https://github.com/neul-labs/.github/blob/main/CODE_OF_CONDUCT.md) also apply.
 - If you'd like ongoing guidance while you contribute, see the [Open Source Mentorship Programme](https://github.com/orgs/neul-labs/discussions/1).
+
+
+Build the documentation locally with `uvx --with mkdocs-material mkdocs build --strict -f documentation/mkdocs.yml`.
