@@ -445,7 +445,12 @@ def should_use_rust_streaming(
     dataset_config: Dict[str, Any],
     cfg: Dict[str, Any],
 ) -> bool:
-    """Determine if Rust streaming should be used for this dataset."""
+    """Determine if Rust streaming should be used for this dataset.
+
+    Thresholds are configurable through ``rust_streaming_min_file_size``
+    (bytes, default 1 GiB) and ``rust_streaming_min_sequence_len`` (default
+    10000). Files that cannot be stat'ed return False.
+    """
     if not RUST_AVAILABLE or not cfg.get("dataset_use_rust_streaming", False):
         return False
     if cfg.get("dataset_keep_in_memory", False):
@@ -454,12 +459,13 @@ def should_use_rust_streaming(
         import os
 
         file_size = os.path.getsize(file_path)
-        if file_size < 1024 * 1024 * 1024:
-            return False
     except OSError:
-        # File doesn't exist or can't be accessed - fall back to conservative defaults
-        pass
-    if cfg.get("sequence_len", 0) < 10000:
+        return False
+    min_size = cfg.get("rust_streaming_min_file_size", 1024 * 1024 * 1024)
+    if file_size < min_size:
+        return False
+    min_sequence_len = cfg.get("rust_streaming_min_sequence_len", 10000)
+    if cfg.get("sequence_len", 0) < min_sequence_len:
         return False
     return True
 
