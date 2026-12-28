@@ -47,11 +47,10 @@ bottleneck.
 Larger batches improve throughput but each one is held in Python memory
 between yields.
 
-### Let `num_threads` default to 4
+### Do not tune `num_threads` for streaming
 
-The reader uses a Tokio multi-thread runtime; `num_threads=4` is a good
-baseline. Raise it when you have many fast cores and fast storage; lower
-it when you're competing with other workers.
+The streaming readers accept `num_threads` for compatibility, but it
+currently has no effect.
 
 ### Use the config-driven helper inside Axolotl
 

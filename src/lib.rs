@@ -346,7 +346,7 @@ impl BufRead for CompressedReader {
 /// * `file_path` - Path to the dataset file or directory
 /// * `dataset_type` - Format type (e.g., "parquet", "jsonl", "csv.zst") or "auto" to detect
 /// * `batch_size` - Number of records per batch (must be > 0)
-/// * `num_threads` - Number of threads for parallel reading (0 = auto)
+/// * `num_threads` - Accepted for compatibility; currently has no effect
 ///
 /// # Returns
 ///

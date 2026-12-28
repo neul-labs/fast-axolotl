@@ -143,7 +143,7 @@ Stream data from a dataset file.
 - `file_path`: Path to the dataset file
 - `dataset_type`: Type of dataset (`'parquet'`, `'arrow'`, `'csv'`, `'json'`, `'jsonl'`, `'text'`)
 - `batch_size`: Number of rows per batch (default: 1000)
-- `num_threads`: Number of threads for processing (default: 4)
+- `num_threads`: Accepted for compatibility. It currently has no effect (default: 4)
 
 **Yields:**
 - `Dict[str, Any]`: Dictionary with column names as keys and lists as values

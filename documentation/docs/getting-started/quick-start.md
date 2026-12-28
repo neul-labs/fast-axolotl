@@ -41,7 +41,6 @@ for batch in streaming_dataset_reader(
     file_path="/path/to/data.parquet",
     dataset_type="parquet",
     batch_size=1000,
-    num_threads=4,
 ):
     texts  = batch.get("text", [])
     labels = batch.get("label", [])
@@ -106,7 +105,6 @@ dataset = RustStreamingDataset(
     file_path="/path/to/data.parquet",
     dataset_type="parquet",
     batch_size=1000,
-    num_threads=4,
 )
 
 for batch in dataset:

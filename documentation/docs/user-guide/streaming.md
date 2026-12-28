@@ -24,7 +24,6 @@ for batch in streaming_dataset_reader(
     file_path="/path/to/train.parquet",
     dataset_type="parquet",
     batch_size=1000,
-    num_threads=4,
 ):
     process(batch)
 ```
@@ -38,7 +37,7 @@ Each yielded `batch` is a `Dict[str, List[Any]]` keyed by column name.
 | `file_path` | `str` | required | path to file or directory |
 | `dataset_type` | `str` | required | one of `auto`, `parquet`, `arrow`, `feather`, `csv`, `tsv`, `json`, `jsonl`, `text`, `hf_dataset` |
 | `batch_size` | `int` | `1000` | rows per yielded batch |
-| `num_threads` | `int` | `4` | worker threads for I/O / decode |
+| `num_threads` | `int` | `4` | accepted for compatibility; currently has no effect |
 
 !!! tip "Choosing batch size"
     Larger batches improve throughput but use more memory. 1,000-10,000 is a
@@ -131,7 +130,6 @@ dataset = RustStreamingDataset(
     file_path="/data/train.parquet",
     dataset_type="parquet",
     batch_size=1000,
-    num_threads=4,
 )
 
 for batch in dataset:
@@ -175,11 +173,10 @@ pq.write_table(table, "data.parquet", compression="zstd")
 | 100K - 1M rows | 500-2,000 |
 | > 1M rows | 100-1,000 |
 
-### Let the reader manage threads
+### Leave `num_threads` alone
 
-`num_threads=4` is a sensible default; raise it on machines with many cores
-and fast storage. The reader uses a Tokio multi-thread runtime under the
-hood, so Python-level worker pools usually aren't needed.
+The streaming readers accept `num_threads` for compatibility, but it
+currently has no effect. Tune `batch_size` instead.
 
 ## Error Handling
 

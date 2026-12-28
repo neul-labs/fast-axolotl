@@ -350,7 +350,7 @@ def streaming_dataset_reader(
         file_path: Path to the dataset file
         dataset_type: Type of dataset ('parquet', 'arrow', 'csv', 'json', 'text')
         batch_size: Number of rows per batch
-        num_threads: Number of threads for processing
+        num_threads: Accepted for compatibility; currently has no effect
 
     Yields:
         Dictionary containing column data for each batch
@@ -381,7 +381,10 @@ def _iter_dataset_rows(
 def to_iterable_dataset(
     file_path: str, dataset_type: str, batch_size: int = 1000, num_threads: int = 4
 ) -> "datasets.IterableDataset":
-    """Return a Hugging Face iterable dataset yielding one dictionary per row."""
+    """Return a Hugging Face iterable dataset yielding one dictionary per row.
+
+    ``num_threads`` is accepted for compatibility and currently has no effect.
+    """
     from datasets import IterableDataset
 
     return IterableDataset.from_generator(
@@ -396,7 +399,10 @@ def to_iterable_dataset(
 
 
 class RustStreamingDataset:
-    """Iterate over column-oriented batches from the Rust reader."""
+    """Iterate over column-oriented batches from the Rust reader.
+
+    ``num_threads`` is accepted for compatibility and currently has no effect.
+    """
 
     def __init__(
         self,
