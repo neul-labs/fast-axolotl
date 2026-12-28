@@ -63,8 +63,7 @@ from fast_axolotl import streaming_dataset_reader
 for batch in streaming_dataset_reader(
     file_path="/path/to/data.parquet",
     dataset_type="parquet",
-    batch_size=1000,
-    num_threads=4
+    batch_size=1000
 ):
     # batch is a dict with column names as keys
     texts = batch.get("text", [])

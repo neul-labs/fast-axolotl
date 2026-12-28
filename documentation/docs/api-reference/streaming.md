@@ -27,7 +27,7 @@ keys are column names and the values are batch-sized columns.
 | `file_path` | `str` | required | file or directory path |
 | `dataset_type` | `str` | required | one of `auto`, `parquet`, `arrow`, `feather`, `csv`, `tsv`, `json`, `jsonl`, `text`, `hf_dataset` |
 | `batch_size` | `int` | `1000` | rows per yielded batch |
-| `num_threads` | `int` | `4` | worker threads for I/O / decode |
+| `num_threads` | `int` | `4` | accepted for compatibility; currently has no effect |
 
 Arrow IPC and Feather V2 readers support uncompressed, LZ4 and Zstandard
 record batches. For example, reading five 10-row batches with `batch_size=2`
@@ -114,7 +114,7 @@ def create_rust_streaming_dataset(
 ```
 
 Config-driven helper. Returns a `RustStreamingDataset` configured from an
-Axolotl-style config dict (`batch_size`, `num_threads`, etc.) when the Rust
+Axolotl-style config dict (`batch_size`, etc.) when the Rust
 extension is available and the config opts in
 (`dataset_use_rust_streaming: true`); returns `None` otherwise.
 

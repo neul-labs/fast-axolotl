@@ -82,8 +82,7 @@ from fast_axolotl import streaming_dataset_reader
 for batch in streaming_dataset_reader(
     "/path/to/large_dataset.parquet",
     dataset_type="parquet",
-    batch_size=1000,
-    num_threads=4
+    batch_size=1000
 ):
     process(batch)
 ```
