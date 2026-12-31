@@ -100,6 +100,7 @@ Tests are in `tests/test_fast_axolotl.py`. Add tests for new features:
 ```python
 def test_new_feature(self):
     import fast_axolotl
+
     result = fast_axolotl.new_function(...)
     assert result == expected
 ```

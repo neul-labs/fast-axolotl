@@ -69,8 +69,7 @@ Pick a stable, canonical form:
 import json
 
 row_strings = [
-    json.dumps(row, sort_keys=True, separators=(",", ":"))
-    for row in dataset
+    json.dumps(row, sort_keys=True, separators=(",", ":")) for row in dataset
 ]
 unique_idx, _ = deduplicate_indices(row_strings)
 ```

@@ -51,10 +51,10 @@ If you don't already know the format, `detect_format` returns `(format, compress
 ```python
 from fast_axolotl import detect_format, list_supported_formats
 
-detect_format("data.parquet")        # ("parquet", None)
-detect_format("data.jsonl.zst")      # ("jsonl", "zstd")
-detect_format("data.csv.gz")         # ("csv", "gzip")
-detect_format("/path/to/hf_dir/")    # ("hf_dataset", None)
+detect_format("data.parquet")  # ("parquet", None)
+detect_format("data.jsonl.zst")  # ("jsonl", "zstd")
+detect_format("data.csv.gz")  # ("csv", "gzip")
+detect_format("/path/to/hf_dir/")  # ("hf_dataset", None)
 
 list_supported_formats()
 # ['parquet', 'arrow', 'feather', 'csv', 'json', 'jsonl', 'text',

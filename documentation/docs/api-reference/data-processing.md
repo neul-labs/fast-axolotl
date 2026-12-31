@@ -141,7 +141,7 @@ from `current_length` up to `target_length`. The returned list has length
 `target_length - current_length`.
 
 ```python
-create_padding_mask(5, 8)   # [0, 1, 2]
+create_padding_mask(5, 8)  # [0, 1, 2]
 ```
 
 ---

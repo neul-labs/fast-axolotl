@@ -8,7 +8,7 @@ All names listed here are importable directly from `fast_axolotl`.
 ### `__version__`
 
 ```python
-fast_axolotl.__version__   # "0.2.0"
+fast_axolotl.__version__  # "0.2.0"
 ```
 
 A plain Python string. For a combined Python + Rust version string, prefer
@@ -17,7 +17,7 @@ A plain Python string. For a combined Python + Rust version string, prefer
 ### `RUST_AVAILABLE`
 
 ```python
-fast_axolotl.RUST_AVAILABLE   # bool
+fast_axolotl.RUST_AVAILABLE  # bool
 ```
 
 `True` if the compiled `_rust_ext` module loaded successfully on this
@@ -86,10 +86,10 @@ def detect_format(file_path: str) -> Tuple[str, Optional[str]]
 Returns `(base_format, compression)` based on the path's extension(s):
 
 ```python
-fast_axolotl.detect_format("data.parquet")        # ("parquet", None)
-fast_axolotl.detect_format("data.jsonl.zst")      # ("jsonl", "zstd")
-fast_axolotl.detect_format("data.csv.gz")         # ("csv", "gzip")
-fast_axolotl.detect_format("/path/to/hf_dir/")    # ("hf_dataset", None)
+fast_axolotl.detect_format("data.parquet")  # ("parquet", None)
+fast_axolotl.detect_format("data.jsonl.zst")  # ("jsonl", "zstd")
+fast_axolotl.detect_format("data.csv.gz")  # ("csv", "gzip")
+fast_axolotl.detect_format("/path/to/hf_dir/")  # ("hf_dataset", None)
 ```
 
 Raises `ImportError` if the Rust extension is not loaded.

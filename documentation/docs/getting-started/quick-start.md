@@ -11,7 +11,7 @@ shim has a chance to install itself:
 
 ```python
 import fast_axolotl  # installs the shim on import (when Rust ext is available)
-import axolotl       # now resolves to the accelerated implementations
+import axolotl  # now resolves to the accelerated implementations
 ```
 
 The shim is installed automatically at import time. You can drive it
@@ -20,9 +20,9 @@ manually if you need to:
 ```python
 import fast_axolotl
 
-fast_axolotl.is_available()   # True if the Rust extension loaded
-fast_axolotl.install()        # re-install (idempotent)
-fast_axolotl.uninstall()      # remove the shim
+fast_axolotl.is_available()  # True if the Rust extension loaded
+fast_axolotl.install()  # re-install (idempotent)
+fast_axolotl.uninstall()  # remove the shim
 ```
 
 See [Auto-Shimming](../user-guide/shimming.md) for the full list of patched modules.
@@ -43,7 +43,7 @@ for batch in streaming_dataset_reader(
     batch_size=1000,
     num_threads=4,
 ):
-    texts  = batch.get("text", [])
+    texts = batch.get("text", [])
     labels = batch.get("label", [])
     train_step(texts, labels)
 ```
@@ -73,7 +73,7 @@ result = pack_sequences(
 from fast_axolotl import parallel_hash_rows, deduplicate_indices
 
 rows = [str(row) for row in dataset]
-hashes = parallel_hash_rows(rows, num_threads=0)   # 0 = auto-detect cores
+hashes = parallel_hash_rows(rows, num_threads=0)  # 0 = auto-detect cores
 
 unique_indices, all_hashes = deduplicate_indices(rows)
 deduped = dataset.select(unique_indices)

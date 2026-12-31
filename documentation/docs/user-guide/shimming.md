@@ -48,9 +48,9 @@ needs the real axolotl, because Python imports the parent packages first.
 ```python
 import fast_axolotl
 
-fast_axolotl.is_available()   # True if the Rust extension loaded
-fast_axolotl.install()        # idempotent: returns True if it installed, False otherwise
-fast_axolotl.uninstall()      # removes the registered modules and the import hook
+fast_axolotl.is_available()  # True if the Rust extension loaded
+fast_axolotl.install()  # idempotent: returns True if it installed, False otherwise
+fast_axolotl.uninstall()  # removes the registered modules and the import hook
 ```
 
 Auto-install happens at the very bottom of `__init__.py`:
@@ -73,7 +73,7 @@ hook adds the `fast_*` functions when axolotl loads `axolotl.utils.data` and
 already loaded modules.
 
 ```python
-import fast_axolotl   # either order works
+import fast_axolotl  # either order works
 import axolotl
 ```
 
