@@ -20,8 +20,9 @@ crate-type = ["cdylib"]
 pyo3 = { version = "0.23", features = ["extension-module"] }
 
 # Arrow ecosystem for efficient columnar data processing
-# Using version 54+ for compatibility with PyO3 0.23
-arrow = { version = "54", features = ["pyarrow"] }
+# The pyarrow feature is not used (data crosses to Python as plain lists/dicts),
+# so arrow is not tied to the PyO3 version.
+arrow = "60"
 parquet = "60"
 arrow-schema = "60"
 arrow-arith = "60"

@@ -282,7 +282,7 @@ fn detect_format_and_compression(file_path: &str) -> (&'static str, Option<&'sta
 enum CompressedReader {
     Plain(BufReader<File>),
     Zstd(BufReader<zstd::Decoder<'static, BufReader<File>>>),
-    Gzip(BufReader<flate2::read::GzDecoder<File>>),
+    Gzip(Box<BufReader<flate2::read::GzDecoder<File>>>),
 }
 
 impl CompressedReader {
@@ -296,7 +296,7 @@ impl CompressedReader {
             }
             Some("gzip") => {
                 let decoder = flate2::read::GzDecoder::new(file);
-                Ok(CompressedReader::Gzip(BufReader::new(decoder)))
+                Ok(CompressedReader::Gzip(Box::new(BufReader::new(decoder))))
             }
             _ => Ok(CompressedReader::Plain(BufReader::new(file))),
         }
