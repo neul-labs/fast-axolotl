@@ -104,6 +104,7 @@ Add unit tests in `tests/test_fast_axolotl.py`:
 ```python
 def test_new_feature():
     import fast_axolotl
+
     result = fast_axolotl.new_function(...)
     assert result == expected
 ```

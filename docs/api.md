@@ -116,9 +116,9 @@ Auto-detect file format and compression from path.
 
 **Examples:**
 ```python
-detect_format("data.parquet")      # ("parquet", None)
-detect_format("data.jsonl.zst")    # ("jsonl", "zstd")
-detect_format("data.csv.gz")       # ("csv", "gzip")
+detect_format("data.parquet")  # ("parquet", None)
+detect_format("data.jsonl.zst")  # ("jsonl", "zstd")
+detect_format("data.csv.gz")  # ("csv", "gzip")
 detect_format("/path/to/hf_dir/")  # ("hf_dataset", None)
 ```
 
@@ -246,7 +246,7 @@ result = pack_sequences(
     sequences=[[1, 2, 3], [4, 5], [6, 7, 8, 9]],
     max_length=10,
     pad_token_id=0,
-    eos_token_id=2
+    eos_token_id=2,
 )
 ```
 
@@ -425,26 +425,21 @@ from fast_axolotl import (
     install,
     uninstall,
     RUST_AVAILABLE,
-
     # Format Detection
     list_supported_formats,
     detect_format,
-
     # Streaming
     streaming_dataset_reader,
     to_iterable_dataset,
     RustStreamingDataset,
     create_rust_streaming_dataset,
     should_use_rust_streaming,
-
     # Token Packing
     pack_sequences,
     concatenate_and_pack,
-
     # Parallel Hashing
     parallel_hash_rows,
     deduplicate_indices,
-
     # Batch Padding
     pad_sequences,
     create_padding_mask,

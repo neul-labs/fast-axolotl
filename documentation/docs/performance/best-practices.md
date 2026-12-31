@@ -30,6 +30,7 @@ predicate-friendly compression:
 
 ```python
 import pyarrow.parquet as pq
+
 pq.write_table(table, "data.parquet", compression="zstd")
 ```
 
@@ -67,10 +68,8 @@ The hash treats your row as a UTF-8 string, so equality is byte-equality:
 
 ```python
 import json
-rows = [
-    json.dumps(r, sort_keys=True, separators=(",", ":"))
-    for r in dataset
-]
+
+rows = [json.dumps(r, sort_keys=True, separators=(",", ":")) for r in dataset]
 ```
 
 `sort_keys=True` is the part that matters - without it semantically equal
@@ -122,8 +121,8 @@ you have a custom loss function.
 The shim only patches modules that haven't been imported yet:
 
 ```python
-import fast_axolotl   # do this first
-import axolotl        # then this
+import fast_axolotl  # do this first
+import axolotl  # then this
 ```
 
 If you must import in the other order, call `fast_axolotl.install()`
@@ -133,6 +132,7 @@ afterwards to overwrite the existing entries.
 
 ```python
 import fast_axolotl, sys
+
 assert fast_axolotl.is_available()
 assert getattr(
     sys.modules["axolotl.utils.data.rust_streaming"],

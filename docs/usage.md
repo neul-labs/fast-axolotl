@@ -64,7 +64,7 @@ for batch in streaming_dataset_reader(
     file_path="/path/to/data.parquet",
     dataset_type="parquet",
     batch_size=1000,
-    num_threads=4
+    num_threads=4,
 ):
     # batch is a dict with column names as keys
     texts = batch.get("text", [])
@@ -128,9 +128,9 @@ Pack variable-length sequences into fixed-length chunks for efficient training:
 from fast_axolotl import pack_sequences
 
 sequences = [
-    [101, 2054, 2003, 2023, 102],      # "What is this"
-    [101, 1037, 3231, 102],             # "A test"
-    [101, 2178, 6251, 102],             # "Another sentence"
+    [101, 2054, 2003, 2023, 102],  # "What is this"
+    [101, 1037, 3231, 102],  # "A test"
+    [101, 2178, 6251, 102],  # "Another sentence"
 ]
 
 result = pack_sequences(
@@ -138,14 +138,14 @@ result = pack_sequences(
     max_length=20,
     pad_token_id=0,
     eos_token_id=102,
-    label_pad_id=-100
+    label_pad_id=-100,
 )
 
 print(result.keys())
 # dict_keys(['input_ids', 'labels', 'attention_mask'])
 
 # Each output sequence is exactly max_length
-for seq in result['input_ids']:
+for seq in result["input_ids"]:
     assert len(seq) == 20
 ```
 
@@ -162,7 +162,7 @@ result = concatenate_and_pack(
     attention_masks=[[1, 1, 1], [1, 1]],
     max_length=10,
     pad_token_id=0,
-    label_pad_id=-100
+    label_pad_id=-100,
 )
 ```
 
@@ -189,9 +189,7 @@ Filter against previously seen data:
 ```python
 existing_hashes = load_previous_hashes()
 unique_indices, new_hashes = deduplicate_indices(
-    rows,
-    existing_hashes=existing_hashes,
-    num_threads=8
+    rows, existing_hashes=existing_hashes, num_threads=8
 )
 ```
 
@@ -205,22 +203,14 @@ from fast_axolotl import pad_sequences
 sequences = [[1, 2, 3], [4, 5], [6, 7, 8, 9, 10]]
 
 # Right padding (default)
-padded = pad_sequences(
-    sequences,
-    target_length=8,
-    pad_value=0,
-    padding_side="right"
-)
+padded = pad_sequences(sequences, target_length=8, pad_value=0, padding_side="right")
 # [[1, 2, 3, 0, 0, 0, 0, 0],
 #  [4, 5, 0, 0, 0, 0, 0, 0],
 #  [6, 7, 8, 9, 10, 0, 0, 0]]
 
 # Left padding
 padded_left = pad_sequences(
-    sequences,
-    target_length=8,
-    pad_value=0,
-    padding_side="left"
+    sequences, target_length=8, pad_value=0, padding_side="left"
 )
 # [[0, 0, 0, 0, 0, 1, 2, 3],
 #  [0, 0, 0, 0, 0, 0, 4, 5],
@@ -235,7 +225,7 @@ Useful for hardware alignment:
 padded = pad_sequences(
     sequences,
     pad_value=0,
-    pad_to_multiple_of=8  # Pad to nearest multiple of 8
+    pad_to_multiple_of=8,  # Pad to nearest multiple of 8
 )
 ```
 
@@ -264,7 +254,7 @@ Always import fast_axolotl before axolotl:
 
 ```python
 import fast_axolotl  # First!
-import axolotl       # Then axolotl
+import axolotl  # Then axolotl
 ```
 
 Without axolotl installed, the modules the shim registers (`axolotl.utils.data.rust_streaming`, `axolotl.utils.data.rust_wrapper` and `axolotl.rust_ext.axolotl_ext`) can be reached with `from ... import`. A plain `import axolotl.utils.data.rust_streaming` needs the real axolotl installed and raises `ModuleNotFoundError` otherwise.

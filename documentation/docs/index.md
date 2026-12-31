@@ -25,7 +25,7 @@ uv add fast-axolotl
 
 ```python
 import fast_axolotl  # auto-installs the acceleration shim
-import axolotl       # now uses the Rust-backed implementations
+import axolotl  # now uses the Rust-backed implementations
 ```
 
 ---

@@ -21,7 +21,7 @@ result = pack_sequences(
     max_length=10,
     pad_token_id=0,
     eos_token_id=2,
-    label_pad_id=-100,   # default
+    label_pad_id=-100,  # default
 )
 
 result.keys()
@@ -84,6 +84,7 @@ prep scripts:
 
 ```python
 from fast_axolotl import pack_sequences
+
 
 def collate(batch):
     return pack_sequences(

@@ -83,7 +83,7 @@ for batch in streaming_dataset_reader(
     "/path/to/large_dataset.parquet",
     dataset_type="parquet",
     batch_size=1000,
-    num_threads=4
+    num_threads=4,
 ):
     process(batch)
 ```
@@ -108,7 +108,7 @@ result = pack_sequences(
     sequences=[[1, 2, 3], [4, 5], [6, 7, 8, 9]],
     max_length=2048,
     pad_token_id=0,
-    eos_token_id=2
+    eos_token_id=2,
 )
 # Returns: {'input_ids': [...], 'labels': [...], 'attention_mask': [...]}
 ```
@@ -139,10 +139,7 @@ Efficient sequence padding:
 from fast_axolotl import pad_sequences
 
 padded = pad_sequences(
-    [[1, 2, 3], [4, 5]],
-    target_length=8,
-    pad_value=0,
-    padding_side="right"
+    [[1, 2, 3], [4, 5]], target_length=8, pad_value=0, padding_side="right"
 )
 ```
 
